@@ -498,7 +498,9 @@ app.use((err, _req, res, _next) => {
 
 if (!process.env.VERCEL) {
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`AI Scam Shield listening on port ${PORT}`);
+    console.log(
+      `AI Scam Shield listening on http://0.0.0.0:${PORT} | Mode: ${IS_PROD ? 'production' : 'development'} | GEMINI_API_KEY: ${GEMINI_API_KEY ? 'present' : 'missing'} | Model: ${GEMINI_MODEL} | ALLOWED_ORIGIN: ${configuredOrigins.length ? configuredOrigins.join(', ') : '(same-origin only)'}`
+    );
   });
 }
 
