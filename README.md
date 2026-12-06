@@ -1,91 +1,189 @@
-# AI Scam Shield — Detect, Explain & Prevent Digital Scams
+# AI Scam Shield
 
-**Live Demo:** https://ai-scam-shield-91pv.onrender.com/
+**Detect. Explain. Prevent.** An AI-powered web app that identifies and assesses digital scams, explains *why* content looks risky, and tells users exactly what to do next.
+
+**Live demo:** https://ai-scam-shield-swart.vercel.app/
+
+---
 
 ## Problem Statement
 
-Everyday users and elders in India are increasingly targeted by digital scams—phishing SMS/KYC alerts, spoofed banking websites, fake job/lottery offers, malicious emails, and "digital arrest" vishing calls. **AI Scam Shield** lets anyone paste suspicious content and immediately receive a clear **risk verdict & score**, **evidence-backed explanations** grounded in the exact text, and **actionable safety guidance** in **English** and **Telugu** (including transliterated Telugu).
+> Build an AI-powered solution that can identify and assess digital scams such as phishing messages, fraudulent websites, fake offers, suspicious emails, and social-engineering attempts. The solution should explain why content appears risky and help users make safer decisions through clear, actionable guidance.
 
----
+Scams reach people through SMS, email, fake links, fake offers, and phone calls. Elders and first-time internet users are hit hardest. AI Scam Shield lets anyone paste something suspicious and get a clear verdict, evidence from the text itself, and safe next steps, in English or Telugu.
 
-## Features (Mapped to the 8 Judging Criteria)
+## What It Does
 
-| # | Judging Criterion | How AI Scam Shield Delivers |
-| --- | --- | --- |
-| 01 | **Output Quality & Accuracy (25%)** | Hybrid deterministic Rule Engine + Gemini Flash (`responseSchema`, `temp: 0.1`); official domain allowlist (`sbi.co.in`, `hdfcbank.com`, `gov.in`) and "Never share OTP" guards prevent false positives; exact-substring verification drops hallucinated quotes. |
-| 02 | **Prompt & Workflow Architecture (20%)** | 5-stage pipeline: text normalization & language detection → deterministic signal extraction → decisive-score short-circuit (`>90` or `<10`) → delimiter-fenced Gemini Flash reasoning → exact-quote validation & score blending. |
-| 03 | **User Experience & Interface (15%)** | Zero-blank-page UI with 5 scam-type tabs (SMS, Email, Website/Link, Fake Offer, Call/Chat), 6 one-click samples, bilingual English/Telugu toggle, tap/hover evidence highlights, and copy/print report export. |
-| 04 | **Value Beyond Standard Chatbots (15%)** | Visual **Link Anatomy** breakdown (protocol / subdomain / domain / TLD), **Scam Autopsy** (urgency, authority, fear, greed, secrecy), **Safe Reply** generator, and India-specific **1930 / cybercrime.gov.in** emergency steps. |
-| 05 | **Originality & Innovation (10%)** | Transliterated Telugu + Telugu Unicode rules, downloadable `<canvas>` **Family Share Card** for WhatsApp alerts, and a live **Scam Radar** session distribution chart. |
-| 06 | **Technical Execution & Reliability (5%)** | Sub-millisecond offline Quick Scan upgrades in place to AI Deep Scan, `8s` timeout fallback, works 100% without an API key, and mobile-first responsive layout. |
-| 07 | **Scalability & Real-World Impact (5%)** | Tailored for Indian users & elders, `2000`-char input cap, SHA-256 response caching, and LLM skipping on decisive rule scores to minimize token usage. |
-| 08 | **Live Demo & Presentation (5%)** | One-click **Run Demo (3)** walkthrough with captions, **How It Works** pipeline view, **Under the Hood** signals/JSON inspector, and **Limitations** panel. |
+The user pastes suspicious content. The app does three things:
 
----
+1. **Identify and assess:** verdict (Safe / Suspicious / Dangerous / Uncertain), risk score out of 100, scam type, and confidence.
+2. **Explain:** red flags are highlighted inside the original text, each with a plain-language reason.
+3. **Guide:** clear steps such as do not click, never share OTP, block the sender, report at cybercrime.gov.in or call 1930.
 
-## Architecture Overview
+### Five input types (one tab each)
 
-1. **Normalize & Detect Language** ([`src/engine/signals.js`](src/engine/signals.js)): Strips invisible/control characters and detects English, Telugu Unicode, or transliterated Telugu.
-2. **Deterministic Signal Extraction**: Extracts URLs, raw IPs, shorteners, homoglyph typosquatting (`SBI`, `HDFC`, `Amazon`, `Paytm`, `UIDAI`, `IRCTC`, etc.), free email senders, personal mobile numbers posing as support, and scam triggers.
-3. **Allowlist & Negation Guards**: Lowers risk for verified official domains and legitimate "Never share OTP" transaction alerts.
-4. **Express + Gemini Flash Proxy** ([`server/index.js`](server/index.js)): Runs `gemini-3.5-flash-lite` on non-decisive cases (`score 10–90`) with SHA-256 caching and an `8s` fallback.
-5. **Exact-Quote Validation & Guidance** ([`src/engine/scoring.js`](src/engine/scoring.js)): Drops any AI `redFlags[].quote` that is not an exact substring of the input and generates localized guidance.
+| Tab | Scam type covered |
+|---|---|
+| Message / SMS | Phishing messages |
+| Email | Suspicious emails |
+| Website / Link | Fraudulent websites and lookalike domains |
+| Fake Offer | Lottery, cashback, job and loan offers |
+| Call or Chat | Social engineering, such as digital arrest and vishing scripts |
 
----
+### Features
 
-## Setup & Deployment
+- **Quick Scan + Deep Scan:** the rule engine answers in milliseconds, then the AI result upgrades it in place.
+- **Evidence highlighting:** red flags are marked inside the original message, and hovering or tapping shows the reason.
+- **URL anatomy:** a link is split into its parts, with suspicious parts marked.
+- **Scam Autopsy:** shows the psychological tricks used (urgency, authority, fear, greed, secrecy).
+- **Family Share Card:** generates a warning image that is easy to share on WhatsApp.
+- **Safer reply suggestion:** advice on what to reply, or not to reply.
+- **English / Telugu toggle** for the whole UI and AI explanations, including Telugu script and transliterated Telugu detection.
+- **One-click samples:** fake SBI KYC SMS, lottery prize, fake part-time job, lookalike banking URL, digital arrest script, and a legitimate bank alert.
+- **Demo mode**, **How It Works** panel, **Under the Hood** inspector (signals and JSON), and a **Limitations** panel.
+- **Session history** and a **Scam Radar** chart of scanned scam types.
+- **Copy report** and **print-friendly** view.
 
-### Local Development
-```bash
-npm install
-cp .env.example .env   # optional: add GEMINI_API_KEY for Deep Scan
-npm run dev            # Vite (:5173) + Express API (:3001)
+## How It Works
+
+```
+User input
+   |
+   v
+1. Normalize text, detect language, validate length
+   |
+   v
+2. Deterministic rule engine (runs first, milliseconds)
+   - URLs, domains, TLDs, shorteners, IP links
+   - Typosquatting and brand impersonation (SBI, HDFC, Amazon, Paytm...)
+   - OTP / KYC / urgency / lottery / money-request phrases
+   - Phone numbers, emails, legitimate-message guards
+   |
+   v
+3. Decisive? (rule score above 90 or below 10)
+   - Yes: return the rule result, skip the LLM (saves time and tokens)
+   - No: continue
+   |
+   v
+4. Gemini reasoning step (server-side, strict JSON schema, temperature 0.1)
+   - Receives the extracted signals as context
+   - User text is wrapped as untrusted data
+   |
+   v
+5. Validation and guardrails
+   - Schema checks on every field
+   - Every red-flag quote must be an exact substring of the input
+   - HTML and script content stripped from AI output
+   |
+   v
+6. Merge rule score and AI result, render the report
 ```
 
-### Render Deployment (Single Web Service)
-Configured via [`render.yaml`](render.yaml) (Node `>=20.19.0`):
-- **Build Command:** `npm install --include=dev && npm run build`
-- **Start Command:** `npm start`
-- **Health Check Path:** `/api/health`
-- **Environment Variables:** `NODE_ENV=production`, `GEMINI_API_KEY`, `ALLOWED_ORIGIN=https://ai-scam-shield-91pv.onrender.com`
+If the AI call fails or times out, the app keeps the rule-based Quick Scan result and shows a clear notice. The app works fully offline of the AI, with no API key.
 
----
+## Tech Stack
 
-## Security & Privacy Measures
+- **Frontend:** React, Vite, Tailwind CSS
+- **Backend:** Node.js, Express (`server/index.js`), exposed on Vercel as a serverless function (`api/index.js`)
+- **AI:** Google Gemini API, called only from the server
+- **Detection engine:** `src/engine/` (signal extraction and scoring)
+- **Hosting:** Vercel
 
-- **Server-only secrets**: `GEMINI_API_KEY` is read strictly from `process.env` in `server/index.js` (never exposed to Vite or `dist/`); startup logs only `present` or `missing`.
-- **API & HTTP hardening**: `helmet` security headers and Content-Security-Policy (`script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`), strict `ALLOWED_ORIGIN` CORS, `express-rate-limit` (`20 req/min/IP`), `10kb` JSON body cap, `415` non-JSON rejection, and generic errors without stack traces.
-- **Prompt injection defense**: User text is isolated in `<<<UNTRUSTED_SCAM_TEXT>>>` delimiters under `systemInstruction` policy plus deterministic probe detection.
-- **Frontend XSS & link safety**: Zero `dangerouslySetInnerHTML`, scam URLs rendered as non-clickable text with a `DO NOT OPEN` badge, and HTML stripping on AI outputs.
-- **Zero-storage privacy**: Messages are never logged on the server or saved in `localStorage`; session history stays in memory with a **Clear history** button.
+## Security
 
----
+- The Gemini API key is read only from server environment variables and is never sent to the browser.
+- Strict input validation on the server: string only, trimmed, maximum 2000 characters, control characters removed.
+- Request body limited to 10 KB, JSON only.
+- Rate limit of 20 requests per minute per IP on `/api/analyze`.
+- Secure headers and a Content Security Policy via Helmet.
+- CORS allowlist with normalized origins.
+- **Prompt-injection defense:** pasted text is treated strictly as data inside delimiters, and the system prompt tells the model to ignore any instructions inside it. Manipulation attempts are treated as suspicious.
+- AI output is schema-validated, stripped of HTML, and rendered as plain text, so XSS is not possible. Links from scam messages are never made clickable.
+- Generic error messages only, with no stack traces or internal details.
+- No user messages are stored on the server. Results are cached in memory by input hash and cleared on restart.
 
-## Evaluation (`npm run eval`)
+## Project Structure
 
-Tested on 30 labeled samples ([`tests/dataset.json`](tests/dataset.json): 10 scams, 15 legitimate messages, 5 edge cases):
+```
+api/index.js          Vercel serverless entry (wraps the Express app)
+server/index.js       Express API: /api/analyze, /api/health
+src/engine/           Rule engine: signals.js, scoring.js
+src/                  React UI, components, i18n (English / Telugu)
+vercel.json           Routing and function settings
+```
 
-| Metric | Measured Result |
-| --- | --- |
-| Total Samples | 30 |
-| Accuracy | 100.0% (30/30) |
-| Scam / Legitimate / Edge | 10/10 · 15/15 · 5/5 |
-| False Positives / Negatives | 0 / 0 |
-| Average Rule Engine Latency | 0.63 ms |
+## Run Locally
 
----
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Create a `.env` file in the project root (optional, the app works without it):
+   ```
+   GEMINI_API_KEY=your_key_here
+   ```
+   You can also set `GEMINI_MODEL` to choose a Gemini model.
+3. Start the app:
+   ```bash
+   npm run dev
+   ```
+4. Open the local URL shown in the terminal (for example `http://localhost:5173`).
 
-## Known Limitations
+Without a key, the app runs on the rule engine and shows an offline-detection notice. Get a free key at https://aistudio.google.com/apikey.
 
-- **Static analysis only**: Untrusted links are never fetched or crawled for user safety, so live webpage HTML and SSL certificates are not inspected.
-- **Shortened URLs**: Links like `bit.ly` mask their destination and are flagged as suspicious without expanding redirects.
-- **Offline fallback**: Without `GEMINI_API_KEY` (or on `>8s` timeout / rate limit), results rely on the deterministic Rule Engine (`Quick Scan`).
-- **Advisory guidance**: Always verify financial requests directly via official apps or call **1930** (`cybercrime.gov.in`).
+## Deploy on Vercel
 
----
+1. Push the repository to GitHub.
+2. In Vercel, choose **Add New, Project** and import the repository.
+3. Set Framework Preset to **Vite**, Build Command to `npm run build`, and Output Directory to `dist`.
+4. Add environment variables: `GEMINI_API_KEY`, `NODE_ENV=production`, and optionally `GEMINI_MODEL`.
+5. Deploy, then open `/api/health` to confirm the key is present.
+
+## Evaluation
+
+A labeled sample set (scams, legitimate messages, and edge cases) lives in the `tests` folder. Run:
+
+```bash
+npm run eval
+```
+
+It reports accuracy, false positives, and average latency for the rule engine.
+
+## Judging Criteria Mapping
+
+| Criteria | Where it is addressed |
+|---|---|
+| Output quality and accuracy | Strict JSON schema, exact-quote verification, allowlist, legitimate-message guards, "uncertain" verdict for vague input |
+| Prompt and workflow architecture | Multi-step pipeline: rules, LLM, validation, merge. Prompt-injection policy, Under the Hood inspector |
+| User experience and interface | One-click samples, Quick then Deep scan, editable input, Telugu toggle, copy and print |
+| Value beyond chatbots | Inline evidence highlighting, URL anatomy, Scam Autopsy, Family Share Card, offline fallback |
+| Originality and innovation | Scam Autopsy, Telugu and transliterated-Telugu detection, Demo mode |
+| Technical execution and reliability | Timeout handling, fallback to rules, rate limiting, validated responses |
+| Scalability and real-world impact | Rules-first design skips the LLM when decisive, in-memory caching, built for Indian users and elders |
+| Live demo and presentation | Demo mode, How It Works panel, Limitations panel |
+
+## Limitations
+
+- This tool gives guidance, not a guarantee. A "Safe" result does not prove a message is genuine. Always verify through official channels.
+- False positives and false negatives are possible, especially for new scam styles.
+- The tool does not browse or check live website reputation. It analyzes only the text and links provided.
+- AI output can occasionally be wrong. Evidence quotes are verified against the input, but the reasoning should still be read critically.
+- Free hosting tiers and API quotas can slow or limit Deep Scan. The rule-based Quick Scan always remains available.
 
 ## Future Scope
 
-- **WhatsApp Bot**: Forward suspicious messages, screenshots, or voice notes directly to an official WhatsApp number for instant English/Telugu risk checks.
-- **Browser Extension**: Real-time link inspection and pre-click lookalike-domain warnings inside Chrome/Edge before users open phishing pages.
-- **1930 Helpline Integration**: One-tap pre-filled scam incident packet (extracted URLs, sender IDs, phone numbers, and evidence summary) ready for faster reporting to `cybercrime.gov.in` / **1930**.
+- WhatsApp bot for forwarding suspicious messages for instant checks
+- Browser extension to warn before a risky page loads
+- Integration with the national cybercrime reporting flow (1930 and cybercrime.gov.in)
+- More Indian languages
+- Voice input for call-script analysis
+
+## Report a Scam in India
+
+- National Cyber Crime Helpline: **1930**
+- Report online: **https://cybercrime.gov.in**
+- If money was lost, call 1930 immediately and inform your bank.
+
+---
+
+Built for a hackathon problem statement: *AI Scam Shield: Detect, Explain and Prevent Digital Scams.*
