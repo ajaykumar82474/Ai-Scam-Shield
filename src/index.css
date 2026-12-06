@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #F7F6F2;
+  --surface: #FFFFFF;
+  --surface-muted: #EFECE6;
+  --ink: #141413;
+  --ink-muted: #5A5751;
+  --border: #D6D3CD;
+  --accent: #D9381E;
+  --accent-soft: #FBE9E6;
+  --safe: #1F5E3B;
+  --safe-soft: #E9F3ED;
+  --warn: #9A5B00;
+  --warn-soft: #FDF3E1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: 'DM Sans', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+}
+
+.font-serif-editorial {
+  font-family: 'Fraunces', 'Noto Sans Telugu', Georgia, serif;
+}
+
+.font-mono-score {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.hairline {
+  border: 1px solid var(--border);
+}
+
+.hairline-b {
+  border-bottom: 1px solid var(--border);
+}
+
+.hairline-t {
+  border-top: 1px solid var(--border);
+}
+
+.hairline-r {
+  border-right: 1px solid var(--border);
+}
+
+/* Tactile button & tab interactions */
+.tactile-btn {
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.tactile-btn:active {
+  transform: translateY(1px);
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
