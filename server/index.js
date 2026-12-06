@@ -50,9 +50,9 @@ app.use(
   })
 );
 
-// Build strict CORS origin allowlist (no wildcard in production)
+// Build strict CORS origin allowlist (normalized: trimmed, no trailing slash, lowercase)
 function normalizeOrigin(origin) {
-  return String(origin || '').trim().replace(/\/+$/, '');
+  return String(origin || '').trim().replace(/\/+$/, '').toLowerCase();
 }
 
 const configuredOrigins = (process.env.ALLOWED_ORIGIN || '')
@@ -64,25 +64,36 @@ if (process.env.RENDER_EXTERNAL_URL) {
   configuredOrigins.push(normalizeOrigin(process.env.RENDER_EXTERNAL_URL));
 }
 
-const devOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173', `http://localhost:${PORT}`];
+const devOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173', `http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`];
 const allowedOriginsSet = new Set(IS_PROD ? configuredOrigins : [...configuredOrigins, ...devOrigins]);
 
 app.use(
-  cors({
-    origin(origin, callback) {
-      // Allow same-origin requests / curl / health checks that send no Origin header
-      if (!origin) return callback(null, true);
-      const normalized = normalizeOrigin(origin);
-      if (allowedOriginsSet.has(normalized)) {
-        return callback(null, true);
-      }
-      const corsErr = new Error('Origin not allowed by CORS policy.');
-      corsErr.status = 403;
-      return callback(corsErr);
-    },
-    methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type'],
-    maxAge: 600,
+  cors((req, callback) => {
+    const origin = req.header('Origin');
+    // Allow requests without an Origin header (curl, server health checks, direct navigation)
+    if (!origin) {
+      return callback(null, { origin: false });
+    }
+
+    const normalized = normalizeOrigin(origin);
+    const host = req.get('host');
+    const selfOrigin = host ? normalizeOrigin(`${req.protocol}://${host}`) : '';
+
+    // Allow true same-origin requests when frontend is served by this same Express server
+    if ((selfOrigin && normalized === selfOrigin) || allowedOriginsSet.has(normalized)) {
+      return callback(null, {
+        origin: true,
+        methods: ['GET', 'POST'],
+        allowedHeaders: ['Content-Type'],
+        maxAge: 600,
+      });
+    }
+
+    console.warn(`[CORS] Rejected origin="${normalized}" selfOrigin="${selfOrigin || 'unknown'}"`);
+    const corsErr = new Error('Origin not allowed by CORS policy.');
+    corsErr.status = 403;
+    corsErr.reason = 'cors_rejected';
+    return callback(corsErr);
   })
 );
 
@@ -280,6 +291,7 @@ app.post('/api/analyze', analyzeLimiter, async (req, res) => {
     }
 
     if (!GEMINI_API_KEY) {
+      console.warn('[DeepScan] Skipped: GEMINI_API_KEY is missing');
       return res.json({
         skippedLlm: true,
         reason: 'no_api_key',
@@ -291,7 +303,7 @@ app.post('/api/analyze', analyzeLimiter, async (req, res) => {
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
 
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
@@ -319,20 +331,44 @@ app.post('/api/analyze', analyzeLimiter, async (req, res) => {
       });
 
       clearTimeout(timeoutId);
+      console.log(
+        `[DeepScan] model=${GEMINI_MODEL} status=${geminiRes.status} latencyMs=${Date.now() - started}`
+      );
 
       if (!geminiRes.ok) {
+        const errText = await geminiRes.text().catch(() => '');
+        let errMessage = '';
+        let errReasonCode = '';
+        try {
+          const errJson = JSON.parse(errText);
+          errMessage = String(errJson?.error?.message || '');
+          errReasonCode = String(errJson?.error?.details?.[0]?.reason || errJson?.error?.status || '');
+        } catch {
+          // ignore non-JSON body
+        }
+
         let reason = 'gemini_error';
-        if (geminiRes.status === 401 || geminiRes.status === 403) {
+        if (
+          geminiRes.status === 401 ||
+          geminiRes.status === 403 ||
+          errReasonCode === 'API_KEY_INVALID' ||
+          /api[_ ]?key/i.test(errMessage)
+        ) {
           reason = 'invalid_key';
-        } else if (geminiRes.status === 404) {
+        } else if (geminiRes.status === 404 || errReasonCode === 'NOT_FOUND') {
           reason = 'model_not_found';
-        } else if (geminiRes.status === 429) {
+        } else if (geminiRes.status === 429 || errReasonCode === 'RESOURCE_EXHAUSTED') {
           reason = 'quota_exceeded';
         }
+
+        console.warn(
+          `[DeepScan] Failed: status=${geminiRes.status} reason=${reason} detail="${errMessage.slice(0, 140)}"`
+        );
 
         return res.json({
           skippedLlm: true,
           reason,
+          detail: `HTTP ${geminiRes.status}`,
           ruleResult,
           aiResult: null,
           cached: false,
@@ -343,9 +379,12 @@ app.post('/api/analyze', analyzeLimiter, async (req, res) => {
       const data = await geminiRes.json();
       const rawJsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawJsonText) {
+        const finishReason = data?.candidates?.[0]?.finishReason || 'unknown';
+        console.warn(`[DeepScan] Empty response from Gemini (finishReason=${finishReason})`);
         return res.json({
           skippedLlm: true,
           reason: 'empty_gemini_response',
+          detail: finishReason,
           ruleResult,
           aiResult: null,
           cached: false,
@@ -357,6 +396,7 @@ app.post('/api/analyze', analyzeLimiter, async (req, res) => {
       try {
         parsed = JSON.parse(rawJsonText);
       } catch {
+        console.warn('[DeepScan] Malformed JSON returned by Gemini');
         return res.json({
           skippedLlm: true,
           reason: 'invalid_json_response',
@@ -401,16 +441,19 @@ app.post('/api/analyze', analyzeLimiter, async (req, res) => {
     } catch (err) {
       clearTimeout(timeoutId);
       const isAbort = err?.name === 'AbortError';
+      const reason = isAbort ? 'timeout' : 'network_error';
+      console.warn(`[DeepScan] Exception: reason=${reason} error="${err?.message || 'unknown'}"`);
       return res.json({
         skippedLlm: true,
-        reason: isAbort ? 'timeout' : 'network_error',
+        reason,
         ruleResult,
         aiResult: null,
         cached: false,
         latencyMs: Date.now() - started,
       });
     }
-  } catch {
+  } catch (err) {
+    console.error(`[API] Unexpected error: ${err?.message || 'unknown'}`);
     return res.status(500).json({ error: 'An unexpected error occurred while processing your scan.' });
   }
 });
@@ -445,13 +488,18 @@ app.use((err, _req, res, _next) => {
     return res.status(400).json({ error: 'Malformed JSON request body.' });
   }
   if (err?.status === 403) {
-    return res.status(403).json({ error: 'Request origin is not permitted.' });
+    return res.status(403).json({
+      error: 'Request origin is not permitted by CORS.',
+      reason: err?.reason || 'cors_rejected',
+    });
   }
   return res.status(500).json({ error: 'Internal server error.' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(
-    `AI Scam Shield server listening on http://0.0.0.0:${PORT} | Mode: ${IS_PROD ? 'production' : 'development'} | Gemini key: ${GEMINI_API_KEY ? 'present' : 'missing'}`
-  );
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`AI Scam Shield listening on port ${PORT}`);
+  });
+}
+
+export default app;

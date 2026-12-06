@@ -102,7 +102,7 @@ export default function App() {
     setIsDeepScanning(true);
     const controller = new AbortController();
     abortRef.current = controller;
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     const activeT = UI_COPY[activeLang] || UI_COPY.en;
     const formatFallbackReason = (reason, detail) => {
@@ -126,11 +126,13 @@ export default function App() {
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         const errReason =
-          res.status === 429
-            ? 'rate_limited'
-            : res.status === 502 || res.status === 504
-              ? 'backend_unreachable'
-              : errBody.reason || 'network_error';
+          res.status === 403
+            ? errBody.reason || 'cors_rejected'
+            : res.status === 429
+              ? 'rate_limited'
+              : res.status === 502 || res.status === 504
+                ? 'backend_unreachable'
+                : errBody.reason || 'network_error';
         throw Object.assign(new Error(errBody.error || `HTTP ${res.status}`), {
           reason: errReason,
           detail: errBody.error ? '' : `HTTP ${res.status}`,
