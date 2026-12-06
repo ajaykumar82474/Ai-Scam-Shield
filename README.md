@@ -37,7 +37,7 @@ This repository includes [`render.yaml`](./render.yaml) for one-click Blueprint 
 2. In the **Render Dashboard**, choose **New → Web Service** (or **Blueprint** using `render.yaml`).
 3. Configure service settings:
    - **Runtime**: `Node`
-   - **Build Command**: `npm install && npm run build`
+   - **Build Command**: `npm install --include=dev && npm run build`
    - **Start Command**: `npm start`
    - **Health Check Path**: `/api/health`
 4. Add **Environment Variables** in Render:

@@ -450,8 +450,8 @@ app.use((err, _req, res, _next) => {
   return res.status(500).json({ error: 'Internal server error.' });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(
-    `AI Scam Shield server listening on port ${PORT} | Mode: ${IS_PROD ? 'production' : 'development'} | Gemini key: ${GEMINI_API_KEY ? 'present' : 'missing'}`
+    `AI Scam Shield server listening on http://0.0.0.0:${PORT} | Mode: ${IS_PROD ? 'production' : 'development'} | Gemini key: ${GEMINI_API_KEY ? 'present' : 'missing'}`
   );
 });
